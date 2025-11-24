@@ -1,0 +1,92 @@
+--- PKGBUILD	2025-11-24 06:57:35.587169831 +0000
++++ PKGBUILD_DIFF	2025-11-24 06:59:18.072135168 +0000
+@@ -1,14 +1,15 @@
++# Maintainer: Dylan Taft <dylanetaft@gmail.com>
+ # Maintainer: Eric Bélanger <eric@archlinux.org>
+ # Maintainer: Thomas Bächler <thomas@archlinux.org>
+ 
+-pkgbase=lvm2
+-pkgname=('lvm2' 'device-mapper')
++pkgbase=lvm2-with-lvmlock
++pkgname=('lvm2-with-lvmlock' 'lvmlockd')
+ pkgver=2.03.37
+ pkgrel=1
+ arch=('x86_64')
+ url='https://sourceware.org/lvm2/'
+ license=('GPL-2.0-only' 'LGPL-2.1-only')
+-makedepends=('git' 'systemd' 'libaio' 'thin-provisioning-tools')
++makedepends=('git' 'systemd' 'libaio' 'thin-provisioning-tools' 'sanlock' 'libdlmcontrol' 'libdlm')
+ validpgpkeys=('88437EF5C077BD113D3B7224228191C1567E2C17'  # Alasdair G Kergon <agk@redhat.com>
+               'D501A478440AE2FD130A1BE8B9112431E509039F') # Marian Csontos <marian.csontos@gmail.com>
+ source=("git+https://gitlab.com/lvmteam/lvm2.git#tag=v${pkgver//./_}?signed")
+@@ -55,6 +56,9 @@
+     --enable-udev_rules \
+     --enable-udev_sync \
+     --enable-write_install \
++    --enable-lvmlockd-dlm \
++    --enable-lvmlockd-dlmcontrol \
++    --enable-lvmlockd-sanlock \
+     --with-cache=internal \
+     --with-default-dm-run-dir=/run \
+     --with-default-locking-dir=/run/lock/lvm \
+@@ -67,29 +71,13 @@
+   make
+ }
+ 
+-package_device-mapper() {
+-  pkgdesc="Device mapper userspace library and tools"
+-  url="http://sourceware.org/dm/"
+-  depends=('glibc' 'systemd-libs' 'libudev.so')
+-  provides=('libdevmapper.so'
+-    'libdevmapper-event.so')
+-
+-  cd lvm2/
+-
+-  make DESTDIR="${pkgdir}" install_device-mapper
+-  # Install dmeventd socket and service
+-  make DESTDIR="${pkgdir}" install_systemd_units
+-  rm -f "${pkgdir}/usr/lib/systemd/system/"{blk-availability.service,lvm*}
+-  install -d -m0755 "${pkgdir}/usr/lib/systemd/system/sockets.target.wants"
+-  ln -sf ../dm-event.socket "${pkgdir}/usr/lib/systemd/system/sockets.target.wants/dm-event.socket"
+-}
+-
+-package_lvm2() {
++package_lvm2-with-lvmlock() {
+   pkgdesc="Logical Volume Manager 2 utilities"
+   depends=('bash' "device-mapper>=${pkgver}" 'systemd-libs'
+     'libudev.so' 'util-linux-libs' 'libblkid.so' 'readline' 'libreadline.so'
+     'thin-provisioning-tools' 'libaio' 'libaio.so')
+-  conflicts=('lvm' 'mkinitcpio<38-1')
++  conflicts=('lvm' 'lvm2' 'mkinitcpio<38-1')
++  provides=('lvm2')
+   backup=('etc/lvm/lvm.conf'
+     'etc/lvm/lvmlocal.conf')
+ 
+@@ -106,4 +94,27 @@
+   ln -sf ../lvm2-lvmpolld.socket "${pkgdir}/usr/lib/systemd/system/sysinit.target.wants/lvm2-lvmpolld.socket"
+   ln -sf ../lvm2-monitor.service "${pkgdir}/usr/lib/systemd/system/sysinit.target.wants/lvm2-monitor.service"
+   make DESTDIR="${pkgdir}" install_systemd_generators
++
++  # remove lvmlockd related files
++  rm -f "${pkgdir}/usr/lib/systemd/system/"lvmlock*.service
++  rm -f "${pkgdir}/usr/share/man/man8/"lvmlock*
++  rm -f "${pkgdir}/usr/bin/"lvmlock*
++}
++
++
++package_lvmlockd() {
++  pkgdesc="Logical Volume Manager 2 Lock Daemon"
++  depends=('bash' 'libdlm' 'sanlock' 'libdlmcontrol' 'lvm2-with-lvmlock' 'device-mapper' ) 
++  cd $srcdir/lvm2 
++  install -d $pkgdir/usr/lib/systemd/system
++  install -d $pkgdir/usr/bin
++  install -d $pkgdir/usr/share/man/man8
++  install -m 655 daemons/lvmlockd/lvmlockd $pkgdir/usr/bin
++  install -m 655 daemons/lvmlockd/lvmlockctl $pkgdir/usr/bin 
++  install -m 644 man/lvmlockctl.8 $pkgdir/usr/share/man/man8
++  gzip $pkgdir/usr/share/man/man8/lvmlockctl.8
++  install -m 644 man/lvmlockd.8 $pkgdir/usr/share/man/man8
++  gzip $pkgdir/usr/share/man/man8/lvmlockd.8
++  install -m 744 scripts/lvmlockd.service $pkgdir/usr/lib/systemd/system/lvmlockd.service
++  install -m 744 scripts/lvmlockd.service $pkgdir/usr/lib/systemd/system/lvmlocks.service
+ }

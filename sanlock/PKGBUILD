@@ -1,0 +1,35 @@
+# Maintainer: Dylan Taft <dylanetaft@gmail.com>
+
+pkgname=sanlock
+pkgver=4.2.0
+pkgrel=1
+pkgdesc="shared storage lock manager"
+arch=('x86_64' 'aarch64')
+url="https://pagure.io/sanlock"
+license=('LGPL-2.0-or-later' 'GPL-2.0-only' 'GPL-2.0-or-later')
+makedepends=('git' 'systemd')
+source=("git+https://pagure.io/sanlock.git")
+#validpgpkeys
+sha256sums=('SKIP')
+
+# Variables
+_git_tag="sanlock-${pkgver}"
+
+build() {
+	_buildsrcdir="${srcdir}/${pkgname}"
+	cd $_buildsrcdir 
+	make src
+}
+
+package() {
+	_buildsrcdir="${srcdir}/${pkgname}"
+	cd "${_buildsrcdir}/wdmd"
+	# The makefile they ship assumes libdir is /usr/lib64
+	# Also switch BINDIR to /usr/bin in support of UsrMerge initiative
+	make DESTDIR="$pkgdir" LIBDIR=/usr/lib BINDIR=/usr/bin install
+	cd "${_buildsrcdir}/src"
+	make DESTDIR="$pkgdir" LIBDIR=/usr/lib BINDIR=/usr/bin install
+	install -Dm644 $_buildsrcdir/init.d/sanlock.service.native $pkgdir/usr/lib/systemd/system/sanlock.service
+	install -Dm744 $_buildsrcdir/init.d/systemd-wdmd $pkgdir/usr/lib/systemd/systemd-wdmd
+	install -Dm644 $_buildsrcdir/init.d/wdmd.service $pkgdir/usr/lib/systemd/system/wdmd.service
+}

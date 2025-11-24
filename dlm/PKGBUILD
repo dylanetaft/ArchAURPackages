@@ -1,0 +1,44 @@
+# Maintainer: Dylan Taft <dylanetaft@gmail.com>
+
+pkgbase=dlm
+pkgname=('libdlm' 'libdlmcontrol')
+provides=('libdlm' 'libdlmcontrol')
+pkgver=4.3.0
+pkgrel=1
+pkgdesc="userspace distributed lock manager"
+arch=('x86_64' 'aarch64')
+url="https://pagure.io/dlm"
+license=('LGPL-2.0-or-later' 'GPL-2.0-only' 'GPL-2.0-or-later')
+source=("https://pagure.io/dlm/archive/dlm-${pkgver}/dlm-dlm-${pkgver}.tar.gz")
+sha256sums=('8dc23b97390236032a2fe19068c7dad23f82fb624732c9bff6898b6996c9b700')
+
+build() {
+	cd "${srcdir}/dlm-dlm-${pkgver}/libdlm"
+	make
+	cd "${srcdir}/dlm-dlm-${pkgver}/dlm_controld"
+	# dlm_controld requires ceph to build, and other deps, break out just into library to satisfy LVM2
+	make libdlmcontrol.so.3.2
+	make libdlmcontrol.pc
+
+}
+
+package_libdlm() {
+	cd "${srcdir}/dlm-dlm-${pkgver}/libdlm"
+	make DESTDIR="$pkgdir" LIBNUM=lib install
+}
+
+package_libdlmcontrol() {
+	cd "${srcdir}/dlm-dlm-${pkgver}/dlm_controld"
+	install -d $pkgdir/usr/lib
+	install -d $pkgdir/usr/include
+	install -d $pkgdir/usr/share/man
+	install -d $pkgdir/usr/share/man/man8
+	install -d $pkgdir/usr/share/man/man5
+	install -d $pkgdir/usr/lib/pkgconfig
+	cp -a libdlmcontrol*.so* $pkgdir/usr/lib
+	install -m 644 libdlmcontrol.pc $pkgdir/usr/lib/pkgconfig
+	install -m 644 libdlmcontrol.h $pkgdir/usr/include
+		
+		
+
+}
